@@ -35,3 +35,23 @@ export async function disconnectDB() {
   await mongoose.connection.close();
   console.log("[db] Connection closed.");
 }
+
+let serverlessConnection: Promise<typeof mongoose> | null = null;
+
+// For serverless environments (e.g. Vercel), where the process stays warm
+// between invocations but must never exit(1) on a transient DB hiccup.
+export function getServerlessDB() {
+  if (mongoose.connection.readyState === 1) {
+    return Promise.resolve(mongoose);
+  }
+
+  if (!serverlessConnection) {
+    mongoose.set("strictQuery", true);
+    serverlessConnection = mongoose.connect(env.MONGODB_URI).catch((error) => {
+      serverlessConnection = null;
+      throw error;
+    });
+  }
+
+  return serverlessConnection;
+}
